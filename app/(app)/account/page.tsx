@@ -12,7 +12,6 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { useLogout } from '@/features/auth/useAuth';
 import { useOrderHistory } from '@/features/orders/useOrders';
-import { AppShell } from '@/components/layout/AppShell';
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('he-IL', {
@@ -116,16 +115,16 @@ export default function AccountPage() {
 
   if (!user) {
     return (
-      <AppShell activeTab="account">
+      <>
         <div className="flex items-center justify-center py-24">
           <p className="text-sm text-slate-500">לא מחובר.</p>
         </div>
-      </AppShell>
+      </>
     );
   }
 
   return (
-    <AppShell activeTab="account">
+    <>
       {/* Header section */}
       <div className="bg-gradient-to-b from-[#0F172A] to-[#1E3A5F] px-4 pt-12 pb-6">
         {/* Avatar */}
@@ -218,6 +217,6 @@ export default function AccountPage() {
           />
         </div>
       </div>
-    </AppShell>
+    </>
   );
 }

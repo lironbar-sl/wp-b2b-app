@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Truck } from 'lucide-react';
 import { useOrder } from '@/features/orders/useOrders';
-import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -94,7 +93,7 @@ export default function OrderDetailPage({ params }: PageProps) {
   const currentStepIndex = order ? getStepIndex(order.status) : -1;
 
   return (
-    <AppShell activeTab="orders">
+    <>
       {/* Header */}
       <div className="bg-[#0F172A] px-4 pt-12 pb-4 sticky top-0 z-30">
         <div className="flex items-center gap-3">
@@ -308,6 +307,6 @@ export default function OrderDetailPage({ params }: PageProps) {
           </>
         )}
       </div>
-    </AppShell>
+    </>
   );
 }

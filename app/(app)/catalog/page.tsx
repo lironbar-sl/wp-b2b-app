@@ -24,7 +24,6 @@ const SORT_OPTIONS: SortOption[] = [
   { field: 'name', label: 'שם' },
   { field: 'price', label: 'מחיר' },
   { field: 'stock', label: 'מלאי' },
-  { field: 'deliveryTime', label: 'משלוח' },
 ];
 
 const PAGE_SIZE = 100;
@@ -40,7 +39,7 @@ export default function CatalogPage() {
       productId: product.id,
       productName: product.name,
       productSku: product.sku,
-      imageUrl: undefined,
+      imageUrl: product.imageUrl,
       quantity: 1,
       unitPrice: product.basePrice,
       selectedVariants: [],

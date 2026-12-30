@@ -6,13 +6,22 @@ import { getPaymentResult } from '../payment/store';
 import { TRANZILA_TERMINAL } from '@/config/payment';
 import { COURIERS, WAREHOUSE_ADDRESS, BASE_ETA_MINUTES } from '@/config/couriers';
 
+function cityOf(address: string) {
+  const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : '';
+}
+
 export async function POST(req: NextRequest) {
-  const { orderId, orderNumber, itemCount, totalAmount } = await req.json() as {
-    orderId: string;
-    orderNumber: string;
-    itemCount: number;
-    totalAmount: number;
-  };
+  const { orderId, orderNumber, itemCount, totalAmount, customerName, customerPhone, deliveryAddress } =
+    (await req.json()) as {
+      orderId: string;
+      orderNumber: string;
+      itemCount: number;
+      totalAmount: number;
+      customerName?: string;
+      customerPhone?: string;
+      deliveryAddress?: string;
+    };
 
   // Only paid orders go out to couriers (skipped in demo mode, when no terminal is set).
   if (TRANZILA_TERMINAL && !(await getPaymentResult(orderId))) {
@@ -21,15 +30,23 @@ export async function POST(req: NextRequest) {
 
   // Idempotent — don't create duplicate jobs
   const token = nanoid(16);
+  const couriers = COURIERS.map((c) => ({ ...c, key: nanoid(12) }));
   const created = await createJob(token, {
     orderId,
     orderNumber,
     itemCount,
     totalAmount,
+    customerName: customerName ?? '',
+    customerPhone: customerPhone ?? '',
+    deliveryAddress: deliveryAddress ?? '',
+    couriers,
+    courierKey: null,
     courierName: null,
     courierPhone: null,
     etaMinutes: null,
     acceptedAt: null,
+    pickedUpAt: null,
+    deliveredAt: null,
     createdAt: new Date().toISOString(),
   });
   if (!created) {
@@ -45,21 +62,25 @@ export async function POST(req: NextRequest) {
     const client = twilio(sid, auth);
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://wp-b2b.vercel.app';
     const useWhatsApp = from.startsWith('whatsapp:');
+    const city = cityOf(deliveryAddress ?? '');
 
     const results = await Promise.allSettled(
-      COURIERS.map(courier => {
-        const acceptUrl = `${appUrl}/api/dispatch/accept?token=${token}&name=${encodeURIComponent(courier.name)}`;
+      couriers.map(courier => {
+        // Opening the link only shows the job — taking it needs a tap on the page,
+        // so WhatsApp link previews can't grab the delivery.
+        const jobUrl = `${appUrl}/dispatch/job?t=${token}&k=${courier.key}`;
         const to = useWhatsApp ? `whatsapp:${courier.phone}` : courier.phone;
 
         const body = [
-          `🚚 הזמנה חדשה מWP Wholesale`,
+          `🚚 משלוח חדש מ-WP Wholesale`,
           `📋 מספר: ${orderNumber}`,
           `📦 ${itemCount} פריטים | ₪${totalAmount.toLocaleString('he-IL')}`,
           `📍 איסוף: ${WAREHOUSE_ADDRESS}`,
+          ...(city ? [`🏁 יעד: ${city}`] : []),
           `⏱ ETA משוער: ~${BASE_ETA_MINUTES} דקות`,
           ``,
-          `👇 לחץ לאישור (ראשון לוקח!):`,
-          acceptUrl,
+          `👇 לפרטים ולקיחה (ראשון לוקח!):`,
+          jobUrl,
         ].join('\n');
 
         return client.messages.create({ from, to, body });
@@ -67,10 +88,15 @@ export async function POST(req: NextRequest) {
     );
 
     const sent = results.filter(r => r.status === 'fulfilled').length;
-    console.log(`[dispatch] Sent to ${sent}/${COURIERS.length} couriers — order ${orderNumber}`);
+    console.log(`[dispatch] Sent to ${sent}/${couriers.length} couriers — order ${orderNumber}`);
   } else {
-    console.warn('[dispatch] Twilio not configured — skipping WhatsApp send');
+    // Without WhatsApp, log each courier's personal link so the flow can still be run by hand.
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://wp-b2b.vercel.app';
+    console.warn(`[dispatch] Twilio not configured — skipping WhatsApp send for ${orderNumber}. Courier links:`);
+    for (const courier of couriers) {
+      console.warn(`[dispatch]   ${courier.name}: ${appUrl}/dispatch/job?t=${token}&k=${courier.key}`);
+    }
   }
 
-  return NextResponse.json({ token, status: 'dispatched', courierCount: COURIERS.length });
+  return NextResponse.json({ status: 'dispatched', courierCount: couriers.length });
 }

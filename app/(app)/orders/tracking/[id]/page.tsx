@@ -2,11 +2,12 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, MapPin, CheckCircle } from 'lucide-react';
+import { ArrowLeft, MapPin, CheckCircle, Phone } from 'lucide-react';
 import { useOrder } from '@/features/orders/useOrders';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PixelCourierSearch } from '@/components/tracking/PixelCourierSearch';
-import { WAREHOUSE_ADDRESS, ETA_BUFFER_MINUTES } from '@/config/couriers';
+import { ETA_BUFFER_MINUTES } from '@/config/couriers';
+import { useAuthStore } from '@/store/authStore';
 
 interface PageProps {
   params: { id: string };
@@ -15,8 +16,11 @@ interface PageProps {
 interface DispatchStatus {
   found: boolean;
   courierName?: string;
+  courierPhone?: string;
   etaMinutes?: number;
   acceptedAt?: string;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
 }
 
 function formatTime(d: Date) {
@@ -28,7 +32,8 @@ function getEtaWindow(acceptedAt: string, etaMinutes: number) {
   return {
     early: formatTime(new Date(base)),
     late: formatTime(new Date(base + ETA_BUFFER_MINUTES * 60 * 1000)),
-    etaMs: base + ETA_BUFFER_MINUTES * 60 * 1000,
+    // Count down to the start of the arrival window, matching the "between X and Y" text.
+    etaMs: base,
   };
 }
 
@@ -109,6 +114,7 @@ export default function TrackingPage({ params }: PageProps) {
   const { id } = params;
 
   const { data: order } = useOrder(id);
+  const user = useAuthStore((s) => s.user);
   const dispatchFiredRef = useRef(false);
 
   const [dispatchStatus, setDispatchStatus] = useState<DispatchStatus>({ found: false });
@@ -130,9 +136,14 @@ export default function TrackingPage({ params }: PageProps) {
         orderNumber: order.orderNumber,
         itemCount,
         totalAmount: order.totalAmount,
+        customerName: [user?.companyName, `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()]
+          .filter(Boolean)
+          .join(' · '),
+        customerPhone: user?.phone ?? '',
+        deliveryAddress: order.shippingAddress ?? '',
       }),
     }).catch(console.error);
-  }, [order]);
+  }, [order, user]);
 
   // Poll dispatch status every 4s
   useEffect(() => {
@@ -145,11 +156,12 @@ export default function TrackingPage({ params }: PageProps) {
       if (data.found) {
         setDispatchStatus(data);
         setIsSearching(false);
+        if (data.deliveredAt) clearInterval(interval);
       }
     };
 
-    poll();
     const interval = setInterval(poll, 4000);
+    poll();
     return () => clearInterval(interval);
   }, [order?.id]);
 
@@ -158,7 +170,7 @@ export default function TrackingPage({ params }: PageProps) {
     if (!dispatchStatus.found || !dispatchStatus.acceptedAt || !dispatchStatus.etaMinutes) return;
 
     const { etaMs } = getEtaWindow(dispatchStatus.acceptedAt, dispatchStatus.etaMinutes);
-    const total = (dispatchStatus.etaMinutes + ETA_BUFFER_MINUTES) * 60 * 1000;
+    const total = dispatchStatus.etaMinutes * 60 * 1000;
     setTotalMs(total);
 
     const tick = () => setRemainingMs(Math.max(0, etaMs - Date.now()));
@@ -171,13 +183,15 @@ export default function TrackingPage({ params }: PageProps) {
     ? getEtaWindow(dispatchStatus.acceptedAt, dispatchStatus.etaMinutes)
     : null;
 
-  const isDelivered = order?.status === 'delivered';
+  const isDelivered = order?.status === 'delivered' || !!dispatchStatus.deliveredAt;
+  const isPickedUp = !!dispatchStatus.pickedUpAt;
   const STEPS = [
-    { key: 'submitted', label: 'הוזמן' },
-    { key: 'dispatched', label: 'בדרך' },
+    { key: 'paid', label: 'שולם' },
+    { key: 'accepted', label: 'שליח נמצא' },
+    { key: 'picked_up', label: 'נאסף' },
     { key: 'delivered', label: 'נמסר' },
   ];
-  const stepIndex = isDelivered ? 2 : dispatchStatus.found ? 1 : 0;
+  const stepIndex = isDelivered ? 3 : isPickedUp ? 2 : dispatchStatus.found ? 1 : 0;
 
   return (
     <div
@@ -194,7 +208,7 @@ export default function TrackingPage({ params }: PageProps) {
           <p className="text-white font-semibold text-sm">{order?.orderNumber ?? 'מעקב הזמנה'}</p>
           <p className="text-slate-500 text-xs">
             <MapPin className="w-3 h-3 inline mb-0.5 me-0.5" />
-            {WAREHOUSE_ADDRESS}
+            {order?.shippingAddress ? `משלוח אל: ${order.shippingAddress}` : 'מעקב משלוח'}
           </p>
         </div>
       </div>
@@ -213,7 +227,9 @@ export default function TrackingPage({ params }: PageProps) {
                 <p className="text-emerald-400 text-xl font-bold">ההזמנה נמסרה!</p>
               ) : (
                 <>
-                  <p className="text-white text-lg font-bold">השליח בדרך אליך</p>
+                  <p className="text-white text-lg font-bold">
+                    {isPickedUp ? 'השליח בדרך אליך' : 'השליח בדרך לאסוף את ההזמנה'}
+                  </p>
                   {etaWindow && (
                     <p className="text-cyan-300 text-sm mt-1">
                       יגיע בין <span className="font-bold">{etaWindow.early}</span> ל-<span className="font-bold">{etaWindow.late}</span>
@@ -236,9 +252,15 @@ export default function TrackingPage({ params }: PageProps) {
                 <p className="text-slate-800 font-semibold text-sm">{dispatchStatus.courierName}</p>
                 <p className="text-slate-400 text-xs">השליח שלך</p>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center">
-                <span className="text-lg">💬</span>
-              </div>
+              {dispatchStatus.courierPhone && !isDelivered && (
+                <a
+                  href={`tel:${dispatchStatus.courierPhone}`}
+                  aria-label={`התקשר ל${dispatchStatus.courierName}`}
+                  className="w-10 h-10 rounded-xl bg-emerald-100 hover:bg-emerald-200 flex items-center justify-center"
+                >
+                  <Phone className="w-5 h-5 text-emerald-600" />
+                </a>
+              )}
             </div>
             <div className="h-px bg-slate-100 mb-4" />
           </>

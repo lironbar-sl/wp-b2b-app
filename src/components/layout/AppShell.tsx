@@ -130,6 +130,9 @@ const NAV_TABS: NavTab[] = [
   { key: 'account', label: 'חשבון', href: '/account' },
 ];
 
+// Full-screen order flow pages bring their own bottom actions.
+const NAV_HIDDEN_PREFIXES = ['/orders/confirmation', '/orders/tracking'];
+
 function resolveActiveTab(pathname: string): ActiveTab {
   if (pathname.startsWith('/cart')) return 'cart';
   if (pathname.startsWith('/orders')) return 'orders';
@@ -142,13 +145,15 @@ export function AppShell({ children, activeTab }: AppShellProps) {
   const itemCount = useCartStore((s) => s.itemCount);
 
   const currentTab = activeTab ?? resolveActiveTab(pathname);
+  const hideNav = NAV_HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
 
   return (
     <div className="max-w-md mx-auto min-h-screen flex flex-col bg-[#F8FAFC] relative">
       {/* Main content */}
-      <main className="flex-1 overflow-y-auto pb-20">{children}</main>
+      <main className={`flex-1 overflow-y-auto ${hideNav ? '' : 'pb-20'}`}>{children}</main>
 
       {/* Bottom navigation */}
+      {!hideNav && (
       <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 z-50">
         <div className="flex items-center justify-around h-16 px-2">
           {NAV_TABS.map((tab) => {
@@ -190,6 +195,7 @@ export function AppShell({ children, activeTab }: AppShellProps) {
           })}
         </div>
       </nav>
+      )}
     </div>
   );
 }

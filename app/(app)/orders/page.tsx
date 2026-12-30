@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { ClipboardList } from 'lucide-react';
 import { useOrderHistory } from '@/features/orders/useOrders';
-import { AppShell } from '@/components/layout/AppShell';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -16,7 +15,7 @@ export default function OrdersPage() {
   const orderCount = orders?.length ?? 0;
 
   return (
-    <AppShell activeTab="orders">
+    <>
       {/* Page title area */}
       <div className="bg-[#0F172A] px-4 pt-12 pb-4 sticky top-0 z-30">
         <div className="flex items-center gap-3">
@@ -77,6 +76,6 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
-    </AppShell>
+    </>
   );
 }

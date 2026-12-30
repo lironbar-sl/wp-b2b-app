@@ -79,7 +79,7 @@ export default function ProductDetailPage() {
       productId: product.id,
       productName: product.name,
       productSku: product.sku,
-      imageUrl: undefined,
+      imageUrl: product.imageUrl,
       quantity,
       unitPrice,
       selectedVariants: resolvedVariants,
@@ -114,7 +114,10 @@ export default function ProductDetailPage() {
   }
 
   const minQty = product.minOrderQuantity ?? 1;
-  const maxQty = Math.max(product.maxOrderQuantity ?? 999, 1);
+  const maxQty = Math.max(
+    Math.min(product.maxOrderQuantity ?? 999, product.stockQuantity ?? Infinity),
+    1,
+  );
   const stockColor =
     (product.stockQuantity ?? 0) > 10
       ? 'text-emerald-600'

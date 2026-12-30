@@ -13,7 +13,10 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     found: true,
     courierName: job.courierName,
+    courierPhone: job.courierPhone,
     etaMinutes: job.etaMinutes,
     acceptedAt: job.acceptedAt,
+    pickedUpAt: job.pickedUpAt,
+    deliveredAt: job.deliveredAt,
   });
 }

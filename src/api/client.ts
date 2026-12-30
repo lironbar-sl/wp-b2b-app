@@ -13,12 +13,13 @@ function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-/** Simulate a network call. Rejects with an API-shaped error ~5% of the time. */
+/** Simulate a network call. Pass errorRate to simulate failures in tests — off by default
+ *  so real customers never see fake errors. */
 export async function mockRequest<T>(
   dataFn: () => T,
   options: { delayMs?: number; errorRate?: number } = {},
 ): Promise<T> {
-  const { delayMs = DEFAULT_DELAY_MS, errorRate = 0.05 } = options;
+  const { delayMs = DEFAULT_DELAY_MS, errorRate = 0 } = options;
   await delay(delayMs);
 
   if (Math.random() < errorRate) {

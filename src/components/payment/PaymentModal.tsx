@@ -109,12 +109,12 @@ export function PaymentModal({ orderId, amount, onSuccess, onClose }: Props) {
   }, [orderId, isDemo, completePayment]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{ background: 'rgba(0,0,0,0.7)' }}>
+    <div className="fixed inset-0 z-[60] flex flex-col" style={{ background: 'rgba(0,0,0,0.7)' }}>
       {/* Backdrop tap to close */}
       <div className="flex-1" onClick={onClose} />
 
       {/* Bottom sheet */}
-      <div className="bg-white rounded-t-3xl overflow-hidden" style={{ maxHeight: '90vh' }}>
+      <div className="bg-white rounded-t-3xl overflow-y-auto" style={{ maxHeight: '90vh', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2">

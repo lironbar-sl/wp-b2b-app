@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Truck, Trash2, ShoppingBag, Minus, Plus, CreditCard, ChevronLeft } from 'lucide-react';
+import { Truck, Trash2, ShoppingBag, Minus, Plus, CreditCard, MapPin, Pencil } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { usePaymentStore } from '@/store/paymentStore';
+import { useAuthStore } from '@/store/authStore';
 import { useSubmitOrder } from '@/features/orders/useOrders';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { AppShell } from '@/components/layout/AppShell';
 import { PaymentModal } from '@/components/payment/PaymentModal';
 import type { CartItem } from '@/types';
 
@@ -60,8 +60,13 @@ function CartItemRow({ item, onRemove, onUpdateQuantity }: CartItemRowProps) {
     <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
       <div className="flex items-start gap-3 mb-3">
         {/* Emoji */}
-        <div className="flex-shrink-0 w-11 h-11 bg-slate-50 rounded-xl flex items-center justify-center text-2xl">
-          {getProductEmoji(item.productName)}
+        <div className="flex-shrink-0 w-11 h-11 bg-slate-50 rounded-xl flex items-center justify-center text-2xl overflow-hidden">
+          {item.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.imageUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            getProductEmoji(item.productName)
+          )}
         </div>
 
         {/* Name + variant */}
@@ -132,6 +137,10 @@ export default function CartPage() {
   const clearCart = useCartStore((s) => s.clearCart);
 
   const savedCard = usePaymentStore((s) => s.savedCard);
+  const user = useAuthStore((s) => s.user);
+  const accountAddress = [user?.deliveryAddress, user?.deliveryCity].filter(Boolean).join(', ');
+  const [shippingAddress, setShippingAddress] = useState(accountAddress);
+  const [editingAddress, setEditingAddress] = useState(!accountAddress);
 
   const submitOrder = useSubmitOrder();
 
@@ -146,7 +155,7 @@ export default function CartPage() {
   const handleCheckout = async () => {
     try {
       const amount = subtotal;
-      const order = await submitOrder.mutateAsync({ items });
+      const order = await submitOrder.mutateAsync({ items, shippingAddress: shippingAddress.trim() });
       try { localStorage.setItem('last_order_id', order.id); } catch { /* ignore */ }
       setPendingOrderId(order.id);
       setPendingAmount(amount);
@@ -162,7 +171,7 @@ export default function CartPage() {
   };
 
   return (
-    <AppShell activeTab="cart">
+    <>
       {showPayment && pendingOrderId && (
         <PaymentModal
           orderId={pendingOrderId}
@@ -247,6 +256,39 @@ export default function CartPage() {
               </div>
             </div>
 
+            {/* Delivery address — the courier gets this */}
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-blue-500" />
+                  <span className="text-sm font-semibold text-slate-800">משלוח אל</span>
+                </div>
+                {!editingAddress && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAddress(true)}
+                    className="flex items-center gap-1 text-xs font-medium text-blue-500"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    שינוי
+                  </button>
+                )}
+              </div>
+              {editingAddress ? (
+                <input
+                  type="text"
+                  value={shippingAddress}
+                  onChange={(e) => setShippingAddress(e.target.value)}
+                  onBlur={() => shippingAddress.trim() && setEditingAddress(false)}
+                  placeholder="רחוב ומספר, עיר"
+                  autoComplete="street-address"
+                  className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-blue-400"
+                />
+              ) : (
+                <p className="text-sm text-slate-600">{shippingAddress}</p>
+              )}
+            </div>
+
             {/* Saved card strip */}
             {savedCard && (
               <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3">
@@ -279,7 +321,7 @@ export default function CartPage() {
             <button
               type="button"
               onClick={handleCheckout}
-              disabled={submitOrder.isPending}
+              disabled={submitOrder.isPending || !shippingAddress.trim()}
               className="w-full h-14 bg-blue-500 hover:bg-blue-600 active:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed text-white font-semibold text-base rounded-2xl flex items-center justify-center gap-2 transition-colors duration-150"
             >
               {submitOrder.isPending ? (
@@ -292,6 +334,6 @@ export default function CartPage() {
           </>
         )}
       </div>
-    </AppShell>
+    </>
   );
 }
