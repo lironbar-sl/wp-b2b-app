@@ -1,4 +1,5 @@
 import { kvGet, kvSet, kvSetIfAbsent } from '@/lib/kv';
+import { updateOrder } from '@/lib/orderStore';
 
 export interface JobCourier {
   key: string; // secret per-courier key, part of the courier's personal link
@@ -63,6 +64,11 @@ export async function acceptJob(token: string, courier: JobCourier, etaMinutes: 
     acceptedAt: new Date().toISOString(),
   };
   await kvSet(jobKey(token), accepted);
+  await updateOrder(job.orderId, {
+    status: 'courier_assigned',
+    courierName: courier.name,
+    acceptedAt: accepted.acceptedAt,
+  });
   return accepted;
 }
 
@@ -80,5 +86,10 @@ export async function advanceJob(
       ? { ...job, pickedUpAt: job.pickedUpAt ?? now }
       : { ...job, pickedUpAt: job.pickedUpAt ?? now, deliveredAt: job.deliveredAt ?? now };
   await kvSet(jobKey(token), next);
+  await updateOrder(job.orderId, {
+    status: next.deliveredAt ? 'delivered' : 'picked_up',
+    pickedUpAt: next.pickedUpAt,
+    deliveredAt: next.deliveredAt,
+  });
   return next;
 }

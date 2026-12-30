@@ -1,6 +1,8 @@
 import { getExpectedAmount, getPaymentResult, savePaymentResult, type PaymentResult } from './store';
 import { TRANZILA_TERMINAL } from '@/config/payment';
 import { getTransaction, isTranzilaApiConfigured } from '@/lib/tranzilaApi';
+import { markOrderPaid } from '@/lib/orderStore';
+import { notifyOrderPaid } from '@/lib/orderNotify';
 
 function sameAmount(a: string | number | undefined, b: number): boolean {
   return Math.abs(Number(a) - b) < 0.01;
@@ -49,6 +51,9 @@ export async function verifyAndRecordPayment(
     paidAt: new Date().toISOString(),
   };
   await savePaymentResult(result);
+
+  const order = await markOrderPaid(orderId, 'live');
+  if (order) await notifyOrderPaid(order);
   return result;
 }
 

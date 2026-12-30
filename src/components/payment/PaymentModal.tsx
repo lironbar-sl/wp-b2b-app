@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X, CreditCard, CheckCircle } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import type { Order } from '@/types';
 
 interface IframeRequest {
   action: string;
@@ -10,7 +11,7 @@ interface IframeRequest {
 }
 
 interface Props {
-  orderId: string;
+  order: Order;
   amount: number;
   onSuccess: () => void;
   onClose: () => void;
@@ -20,7 +21,8 @@ function formatCurrency(n: number) {
   return new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format(n);
 }
 
-export function PaymentModal({ orderId, amount, onSuccess, onClose }: Props) {
+export function PaymentModal({ order, amount, onSuccess, onClose }: Props) {
+  const orderId = order.id;
   const user = useAuthStore((s) => s.user);
   const [iframeRequest, setIframeRequest] = useState<IframeRequest | null>(null);
   const [isDemo, setIsDemo] = useState(false);
@@ -56,7 +58,19 @@ export function PaymentModal({ orderId, amount, onSuccess, onClose }: Props) {
     fetch('/api/payment/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderId, amount, customer }),
+      body: JSON.stringify({
+        orderId,
+        orderNumber: order.orderNumber,
+        amount,
+        customer,
+        shippingAddress: order.shippingAddress,
+        items: order.items.map((it) => ({
+          productId: it.productId,
+          name: it.productName,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+        })),
+      }),
     })
       .then(async r => {
         const data = await r.json();

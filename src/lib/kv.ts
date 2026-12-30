@@ -39,3 +39,30 @@ export async function kvSetIfAbsent<T>(key: string, value: T, ttlSeconds = DEFAU
   memory.set(key, value);
   return true;
 }
+
+declare global {
+  var __kvSorted: Map<string, Map<string, number>> | undefined;
+}
+if (!global.__kvSorted) global.__kvSorted = new Map();
+const sorted = global.__kvSorted;
+
+/** Adds (or re-scores) a member of a sorted set — used as a time-ordered index. */
+export async function kvZAdd(key: string, score: number, member: string): Promise<void> {
+  if (redis) {
+    await redis.zadd(key, { score, member });
+    return;
+  }
+  if (!sorted.has(key)) sorted.set(key, new Map());
+  sorted.get(key)!.set(member, score);
+}
+
+/** Members with min <= score <= max, highest score first. */
+export async function kvZRevRangeByScore(key: string, min: number, max: number, limit = 500): Promise<string[]> {
+  if (redis) {
+    return redis.zrange<string[]>(key, max, min, { byScore: true, rev: true, offset: 0, count: limit });
+  }
+  const entries = [...(sorted.get(key)?.entries() ?? [])]
+    .filter(([, s]) => s >= min && s <= max)
+    .sort((a, b) => b[1] - a[1]);
+  return entries.slice(0, limit).map(([m]) => m);
+}

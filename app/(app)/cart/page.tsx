@@ -9,7 +9,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useSubmitOrder } from '@/features/orders/useOrders';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PaymentModal } from '@/components/payment/PaymentModal';
-import type { CartItem } from '@/types';
+import type { CartItem, Order } from '@/types';
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('he-IL', {
@@ -147,7 +147,8 @@ export default function CartPage() {
   const deliveryEstimate = getDeliveryEstimate();
   const uniqueItemCount = items.length;
 
-  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
+  const pendingOrderId = pendingOrder?.id ?? null;
   const [pendingAmount, setPendingAmount] = useState(0);
   const [showPayment, setShowPayment] = useState(false);
 
@@ -157,7 +158,7 @@ export default function CartPage() {
       const amount = subtotal;
       const order = await submitOrder.mutateAsync({ items, shippingAddress: shippingAddress.trim() });
       try { localStorage.setItem('last_order_id', order.id); } catch { /* ignore */ }
-      setPendingOrderId(order.id);
+      setPendingOrder(order);
       setPendingAmount(amount);
       setShowPayment(true);
     } catch { /* error displayed below */ }
@@ -172,9 +173,9 @@ export default function CartPage() {
 
   return (
     <>
-      {showPayment && pendingOrderId && (
+      {showPayment && pendingOrder && (
         <PaymentModal
-          orderId={pendingOrderId}
+          order={pendingOrder}
           amount={pendingAmount}
           onSuccess={handlePaymentSuccess}
           onClose={() => setShowPayment(false)}
