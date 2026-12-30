@@ -3,12 +3,15 @@ export interface Courier {
   phone: string; // E.164 format: +972XXXXXXXXX
 }
 
-// עדכן את המספרים כאן לפי השליחים שלך
-export const COURIERS: Courier[] = [
-  { name: 'יוסי לוי',    phone: process.env.COURIER_1_PHONE ?? '+972501234501' },
-  { name: 'מיכאל ברק',  phone: process.env.COURIER_2_PHONE ?? '+972501234502' },
-  { name: 'דני כהן',    phone: process.env.COURIER_3_PHONE ?? '+972501234503' },
-];
+// השליחים מוגדרים במשתני סביבה ב-Vercel: COURIER_1_PHONE (+972…) ו-COURIER_1_NAME, וכן 2, 3…
+// שליח בלי מספר לא נכלל — כך הודעות לא יוצאות למספרים מומצאים.
+const DEFAULT_NAMES = ['שליח 1', 'שליח 2', 'שליח 3', 'שליח 4', 'שליח 5'];
+
+export const COURIERS: Courier[] = DEFAULT_NAMES.flatMap((fallbackName, i) => {
+  const phone = process.env[`COURIER_${i + 1}_PHONE`]?.trim();
+  if (!phone) return [];
+  return [{ name: process.env[`COURIER_${i + 1}_NAME`]?.trim() || fallbackName, phone }];
+});
 
 export const WAREHOUSE_ADDRESS = 'נחלת בנימין 65, תל אביב';
 export const BASE_ETA_MINUTES = 28; // זמן בסיס מהמחסן עד אזור תל אביב

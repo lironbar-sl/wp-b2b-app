@@ -28,6 +28,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: 'unpaid' }, { status: 402 });
   }
 
+  if (COURIERS.length === 0) {
+    console.warn('[dispatch] No couriers configured (set COURIER_1_PHONE in Vercel)');
+    return NextResponse.json({ status: 'no_couriers' }, { status: 503 });
+  }
+
   // Idempotent — don't create duplicate jobs
   const token = nanoid(16);
   const couriers = COURIERS.map((c) => ({ ...c, key: nanoid(12) }));
