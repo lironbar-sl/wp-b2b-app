@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, ClipboardCheck, LogOut, MapPin, Phone, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCheck, LogOut, MapPin, MessageCircle, Phone, RefreshCw } from 'lucide-react';
 import type { StoredOrder, StoredOrderStatus } from '@/lib/orderStore';
 
 interface DayData {
@@ -158,6 +158,19 @@ export default function AdminPage() {
     if (res.ok) setData({ ...data, ...(await res.json()) });
   }
 
+  const [testResult, setTestResult] = useState<string | null>(null);
+  async function sendTest() {
+    setTestResult('שולח…');
+    const res = await fetch('/api/admin/test-whatsapp', { method: 'POST' });
+    const data = await res.json().catch(() => null);
+    const r = data?.results?.[0];
+    if (!r) return setTestResult(data?.error ?? 'שגיאה');
+    if (r.ok) return setTestResult(`נשלח (סטטוס: ${r.status}). בדוק בוואטסאפ.`);
+    if (r.errorCode === 63016)
+      return setTestResult('וואטסאפ חסם: עברו יותר מ-24 שעות מאז שכתבת למספר העסקי. שלח לו "היי" מהטלפון ונסה שוב.');
+    setTestResult(`נכשל${r.errorCode ? ` (קוד ${r.errorCode})` : ''}: ${r.error ?? r.status}`);
+  }
+
   async function logout() {
     await fetch('/api/admin/login', { method: 'DELETE' });
     setNeedLogin(true);
@@ -177,6 +190,9 @@ export default function AdminPage() {
           <div className="flex items-center gap-1">
             <button type="button" onClick={load} aria-label="רענון" className="p-2 rounded-lg hover:bg-white/10">
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button type="button" onClick={sendTest} aria-label="שלח הודעת בדיקה" className="p-2 rounded-lg hover:bg-white/10">
+              <MessageCircle className="w-4 h-4" />
             </button>
             <button type="button" onClick={logout} aria-label="יציאה" className="p-2 rounded-lg hover:bg-white/10">
               <LogOut className="w-4 h-4" />
@@ -206,6 +222,12 @@ export default function AdminPage() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-4 space-y-4">
+        {testResult && (
+          <div className="bg-white rounded-2xl border border-slate-100 p-3 text-sm text-slate-700 flex items-start justify-between gap-3">
+            <span>{testResult}</span>
+            <button type="button" onClick={() => setTestResult(null)} className="text-slate-400">✕</button>
+          </div>
+        )}
         {/* End-of-day list for deducting stock by hand in NewOrder */}
         <section className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">

@@ -60,3 +60,18 @@ export function orderAlertPhones(): string[] {
   const raw = process.env.ORDER_ALERT_PHONE || process.env.COURIER_1_PHONE || '';
   return raw.split(',').map((s) => s.trim()).filter(Boolean);
 }
+
+/** Sends a free-text test message and reports what Twilio says a few seconds later. */
+export async function sendWhatsAppTest(to: string, text: string) {
+  if (!isWhatsAppConfigured()) return { to, ok: false, error: 'Twilio לא מוגדר ב-Vercel' };
+  const client = twilio(sid()!, token()!);
+  try {
+    const msg = await client.messages.create({ from: toWhatsAppAddress(from()!), to: toWhatsAppAddress(to), body: text });
+    await new Promise((r) => setTimeout(r, 5000));
+    const after = await client.messages(msg.sid).fetch();
+    return { to, ok: !['failed', 'undelivered'].includes(after.status), status: after.status, errorCode: after.errorCode ?? null };
+  } catch (err) {
+    const e = err as { code?: number; message?: string };
+    return { to, ok: false, error: e.message ?? 'שגיאה', errorCode: e.code ?? null };
+  }
+}
